@@ -14,7 +14,7 @@ const CONFIG = {
 
   /* ---- ÉTAPE 1 : la question ---- */
   ask: {
-    title: "🌷🌷🌷 avec ce bouquet de tulipes, acceptes-tu notre date ?",
+    title: "🌷🌷 avec ce bouquet de tulipes, acceptes-tu notre date ?",
     //  URL d'image
     image: "",
     emoji: "🌷",
@@ -430,7 +430,7 @@ $("#yesBtn").onclick = ()=>{ go("step-celebrate"); burst(); };
     sendEmail(dateFR);
   }
 
-  /* email via Web3Forms (aucun serveur requis) */
+  /* email via Web3Forms */
   async function sendEmail(dateFR){
   if(!C.web3formsKey){ alert("Pas de clé Web3Forms dans la config"); return; }
   try {
@@ -460,7 +460,7 @@ $("#yesBtn").onclick = ()=>{ go("step-celebrate"); burst(); };
       c.className="fx";
       c.style.left=Math.random()*100+"vw";
       c.style.background=colors[i%colors.length];
-      c.style.borderRadius=Math.random()>.5?"50%":"2px";
+      c.style.borderRadius=Math.random()>.5?"50%":"4px";
       c.style.animation=`fall ${2+Math.random()*2}s linear ${Math.random()*0.5}s forwards`;
       document.body.appendChild(c);
       setTimeout(()=>c.remove(),4500);
