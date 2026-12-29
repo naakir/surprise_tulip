@@ -300,50 +300,93 @@ const CONFIG = {
     window.scrollTo({top:0,behavior:"smooth"});
   }
 
-/* bouton NON qui s'enfuit */
-  const no  = $("#noBtn");
-  const yes = $("#yesBtn");
-  let noBase = null;
+/* ---------- boutons qui s'enfuient ---------- */
+const no  = $("#noBtn");
+const yes = $("#yesBtn");
+let noBase = null, yesBase = null;
 
-  function flee(ev){
-    if (!noBase) noBase = no.getBoundingClientRect();
+/* Le OUI fuit exactement 2 fois, puis reste immobile et cliquable */
+let yesDodges = 0;
+const YES_MAX_DODGES = 2;
+let lastYesDodge = 0;
 
-    const m = 10;
-    const maxX = window.innerWidth  - noBase.width  - m;
-    const maxY = window.innerHeight - noBase.height - m;
+/* Déplace un bouton au hasard dans l'écran, loin du curseur/doigt,
+   sans chevaucher l'autre bouton (sinon il lui vole le clic).
+   Retourne la position d'origine, à conserver pour les fuites suivantes. */
+function flee(btn, base, avoidBtn, ev){
+  if (!base) base = btn.getBoundingClientRect();
 
-    const p  = ev && ev.touches ? ev.touches[0] : ev;
-    const cx = p && p.clientX != null ? p.clientX : noBase.left + noBase.width  / 2;
-    const cy = p && p.clientY != null ? p.clientY : noBase.top  + noBase.height / 2;
+  const m = 10;
+  const maxX = Math.max(m, window.innerWidth  - base.width  - m);
+  const maxY = Math.max(m, window.innerHeight - base.height - m);
 
-    // zone interdite : le bouton OUI (+ une marge), sinon il vole le clic
-    const y0 = yes.getBoundingClientRect(), pad = 24;
-    const chevauche = (x,y) =>
-      x < y0.right  + pad && x + noBase.width  > y0.left - pad &&
-      y < y0.bottom + pad && y + noBase.height > y0.top  - pad;
+  const p  = ev && ev.touches ? ev.touches[0] : ev;
+  const cx = p && p.clientX != null ? p.clientX : base.left + base.width  / 2;
+  const cy = p && p.clientY != null ? p.clientY : base.top  + base.height / 2;
 
-    let x, y, tries = 0;
-    do {
-      x = m + Math.random() * (maxX - m);
-      y = m + Math.random() * (maxY - m);
-      tries++;
-    } while (tries < 60 && (
-      Math.hypot(x + noBase.width/2 - cx, y + noBase.height/2 - cy) < 150 || chevauche(x, y)
-    ));
-    if (chevauche(x, y)) { x = maxX; y = maxY; }   // repli : coin bas-droite
+  // zone interdite : l'autre bouton (+ une marge)
+  const a0 = avoidBtn.getBoundingClientRect(), pad = 24;
+  const chevauche = (x,y) =>
+    x < a0.right  + pad && x + base.width  > a0.left - pad &&
+    y < a0.bottom + pad && y + base.height > a0.top  - pad;
 
-    no.style.position  = "relative";
-    no.style.zIndex    = 5;
-    no.style.transform =
-      `translate(${x - noBase.left}px, ${y - noBase.top}px) rotate(${(Math.random()*24-12)|0}deg)`;
+  let x, y, tries = 0;
+  do {
+    x = m + Math.random() * (maxX - m);
+    y = m + Math.random() * (maxY - m);
+    tries++;
+  } while (tries < 60 && (
+    Math.hypot(x + base.width/2 - cx, y + base.height/2 - cy) < 150 || chevauche(x, y)
+  ));
+  if (chevauche(x, y)) {
+    // repli : premier coin libre
+    const coin = [[m,m],[maxX,m],[m,maxY],[maxX,maxY]]
+      .find(([cx2,cy2]) => !chevauche(cx2,cy2));
+    if (coin) [x, y] = coin;
   }
 
-  no.addEventListener("mouseenter", flee);
-  no.addEventListener("mousemove",  flee);   // s'il atterrit pile sous le curseur
-  no.addEventListener("click",      e=>{ e.preventDefault(); flee(e); });
-  no.addEventListener("touchstart", e=>{ e.preventDefault(); flee(e); }, {passive:false});
-  window.addEventListener("resize", ()=>{ no.style.transform=""; noBase=null; });
+  btn.style.position  = "relative";
+  btn.style.zIndex    = 5;
+  btn.style.transform =
+    `translate(${x - base.left}px, ${y - base.top}px) rotate(${(Math.random()*24-12)|0}deg)`;
+  return base;
+}
 
+/* NON : fuit à l'infini, comme avant */
+no.addEventListener("mouseenter", e=>{ noBase = flee(no, noBase, yes, e); });
+no.addEventListener("mousemove",  e=>{ noBase = flee(no, noBase, yes, e); }); // s'il atterrit pile sous le curseur
+no.addEventListener("click",      e=>{ e.preventDefault(); noBase = flee(no, noBase, yes, e); });
+no.addEventListener("touchstart", e=>{ e.preventDefault(); noBase = flee(no, noBase, yes, e); }, {passive:false});
+
+/* OUI : fuit 2 fois seulement.
+   Pas de "mousemove" ici, sinon une seule approche compterait double. */
+function dodgeYes(ev){
+  if (yesDodges >= YES_MAX_DODGES) return false;
+  if (Date.now() - lastYesDodge < 300) return true; // anti double-comptage
+
+  lastYesDodge = Date.now();
+  yesDodges++;
+  if (ev) ev.preventDefault();
+
+  yes.innerHTML = yesDodges === 1 ? "loupé 🌷" : "tu peux cliquer 🙂‍↕️";
+  yesBase = flee(yes, yesBase, no, ev);
+  return true;
+}
+yes.addEventListener("mouseenter", dodgeYes);
+yes.addEventListener("touchstart", e=>{
+  if (yesDodges < YES_MAX_DODGES) { e.preventDefault(); dodgeYes(e); }
+}, {passive:false});
+
+window.addEventListener("resize", ()=>{
+  no.style.transform = "";  noBase  = null;
+  yes.style.transform = ""; yesBase = null;
+  // yesDodges n'est PAS remis à zéro : la blague ne recommence pas
+});
+
+yes.onclick = e=>{
+  if (yesDodges < YES_MAX_DODGES) { dodgeYes(e); return; } // filet de sécurité
+  go("step-celebrate"); burst();
+};
 $("#yesBtn").onclick = ()=>{ go("step-celebrate"); burst(); };
   $("#celBtn").onclick = ()=> go("step-food");
   $("#foodBtn").onclick= ()=> go("step-when");
@@ -400,7 +443,7 @@ $("#yesBtn").onclick = ()=>{ go("step-celebrate"); burst(); };
       headers:{"Content-Type":"application/json","Accept":"application/json"},
       body:JSON.stringify({
         access_key:C.web3formsKey,
-        subject:"💌 Elle a dit OUI — voici son choix",
+        subject:"💌 Elle a dit OUI ! Voici son choix",
         from_name:"Date Invite",
         Resto:choices.food, Jour:dateFR, Heure:choices.time.replace(":","h"),
       })
